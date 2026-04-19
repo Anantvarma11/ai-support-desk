@@ -1,0 +1,317 @@
+{
+	"info": {
+		"name": "Xmachina AI Support",
+		"description": "API collection for the Xmachina AI-powered customer support backend integrated with Zammad.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/health",
+					"host": ["{{base_url}}"],
+					"path": ["health"]
+				},
+				"description": "Check if the server is running and whether OpenAI + Zammad are configured."
+			},
+			"response": [
+				{
+					"name": "200 — Healthy",
+					"status": "OK",
+					"code": 200,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"status\": \"ok\",\n  \"openai_configured\": true,\n  \"zammad_configured\": true\n}"
+				}
+			]
+		},
+		{
+			"name": "Webhook — Valid Ticket",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"ticket_id\": 42,\n  \"subject\": \"Cannot login to VPN\",\n  \"description\": \"I am unable to connect to the company VPN since this morning. Getting timeout errors on both Windows and Mac clients.\",\n  \"customer_email\": \"user@example.com\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/webhook",
+					"host": ["{{base_url}}"],
+					"path": ["webhook"]
+				},
+				"description": "Send a support ticket to the AI agent. It will generate a reply, classify severity, detect tags, and post the reply back to Zammad."
+			},
+			"response": [
+				{
+					"name": "200 — AI Reply Sent",
+					"status": "OK",
+					"code": 200,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"ticket_id\": 42,\n  \"severity\": \"MEDIUM\",\n  \"tags\": [\"vpn\", \"network\"],\n  \"reply\": \"Here are the steps to troubleshoot your VPN issue...\",\n  \"zammad_status\": \"sent\"\n}"
+				}
+			]
+		},
+		{
+			"name": "Webhook — Missing Description",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"ticket_id\": 99,\n  \"subject\": \"Help needed\",\n  \"customer_email\": \"user@example.com\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/webhook",
+					"host": ["{{base_url}}"],
+					"path": ["webhook"]
+				},
+				"description": "Test validation — missing required 'description' field should return 422."
+			},
+			"response": [
+				{
+					"name": "422 — Validation Error",
+					"status": "Unprocessable Entity",
+					"code": 422,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"detail\": [\n    {\n      \"loc\": [\"body\", \"description\"],\n      \"msg\": \"Field required\",\n      \"type\": \"missing\"\n    }\n  ]\n}"
+				}
+			]
+		},
+		{
+			"name": "Webhook — Missing All Fields",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{}"
+				},
+				"url": {
+					"raw": "{{base_url}}/webhook",
+					"host": ["{{base_url}}"],
+					"path": ["webhook"]
+				},
+				"description": "Test validation — empty body should return 422 with all missing fields listed."
+			},
+			"response": [
+				{
+					"name": "422 — All Fields Missing",
+					"status": "Unprocessable Entity",
+					"code": 422,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"detail\": [\n    {\"loc\": [\"body\", \"ticket_id\"], \"msg\": \"Field required\", \"type\": \"missing\"},\n    {\"loc\": [\"body\", \"subject\"], \"msg\": \"Field required\", \"type\": \"missing\"},\n    {\"loc\": [\"body\", \"description\"], \"msg\": \"Field required\", \"type\": \"missing\"},\n    {\"loc\": [\"body\", \"customer_email\"], \"msg\": \"Field required\", \"type\": \"missing\"}\n  ]\n}"
+				}
+			]
+		},
+		{
+			"name": "Webhook — Database Issue (HIGH severity)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"ticket_id\": 101,\n  \"subject\": \"Production database is down\",\n  \"description\": \"Our production PostgreSQL database is completely unreachable. All services are returning 500 errors. Customer-facing apps are down.\",\n  \"customer_email\": \"admin@company.com\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/webhook",
+					"host": ["{{base_url}}"],
+					"path": ["webhook"]
+				},
+				"description": "Test a critical issue — should return HIGH severity with database/performance tags."
+			},
+			"response": [
+				{
+					"name": "200 — HIGH Severity Reply",
+					"status": "OK",
+					"code": 200,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"ticket_id\": 101,\n  \"severity\": \"HIGH\",\n  \"tags\": [\"database\", \"performance\"],\n  \"reply\": \"This is a critical issue. Here are immediate steps...\",\n  \"zammad_status\": \"sent\"\n}"
+				}
+			]
+		},
+		{
+			"name": "Webhook — Password Reset (LOW severity)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"ticket_id\": 55,\n  \"subject\": \"How to reset my password\",\n  \"description\": \"I forgot my email password and need to reset it. Can you help me with the steps?\",\n  \"customer_email\": \"john@example.com\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/webhook",
+					"host": ["{{base_url}}"],
+					"path": ["webhook"]
+				},
+				"description": "Test a simple how-to request — should return LOW severity with login/password tags."
+			},
+			"response": [
+				{
+					"name": "200 — LOW Severity Reply",
+					"status": "OK",
+					"code": 200,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"ticket_id\": 55,\n  \"severity\": \"LOW\",\n  \"tags\": [\"password\", \"login\"],\n  \"reply\": \"To reset your password, follow these steps...\",\n  \"zammad_status\": \"sent\"\n}"
+				}
+			]
+		},
+		{
+			"name": "Chat — Simple Question (no ticket)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"message\": \"How do I connect to the office WiFi?\",\n  \"email\": \"user@example.com\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/chat",
+					"host": ["{{base_url}}"],
+					"path": ["chat"]
+				},
+				"description": "Simple how-to chat — AI should answer directly, no ticket created."
+			},
+			"response": [
+				{
+					"name": "200 — Chat Reply (no ticket)",
+					"status": "OK",
+					"code": 200,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"reply\": \"To connect to the office WiFi, follow these steps...\",\n  \"severity\": \"LOW\",\n  \"tags\": [\"network\"],\n  \"create_ticket\": false,\n  \"ticket_created\": false\n}"
+				}
+			]
+		},
+		{
+			"name": "Chat — Critical Issue (auto ticket)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"message\": \"Our email server is completely down and not working. Nothing is sending or receiving. Please raise a ticket immediately.\",\n  \"email\": \"admin@company.com\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/chat",
+					"host": ["{{base_url}}"],
+					"path": ["chat"]
+				},
+				"description": "Critical issue with explicit ticket request — AI should set create_ticket=true and a Zammad ticket should be created."
+			},
+			"response": [
+				{
+					"name": "200 — Chat Reply (ticket created)",
+					"status": "OK",
+					"code": 200,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"reply\": \"This is a critical issue. Here are immediate troubleshooting steps...\",\n  \"severity\": \"HIGH\",\n  \"tags\": [\"email\", \"network\"],\n  \"create_ticket\": true,\n  \"ticket_created\": true\n}"
+				}
+			]
+		},
+		{
+			"name": "Chat — Still Not Fixed (intent trigger)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"message\": \"I tried everything but my VPN is still not fixed. Can you create a ticket for me?\",\n  \"email\": \"john@example.com\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/chat",
+					"host": ["{{base_url}}"],
+					"path": ["chat"]
+				},
+				"description": "User says 'still not fixed' + 'create ticket' — AI should detect intent and create a Zammad ticket."
+			},
+			"response": [
+				{
+					"name": "200 — Ticket Created via Intent",
+					"status": "OK",
+					"code": 200,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"reply\": \"I understand the issue persists. I've created a support ticket...\",\n  \"severity\": \"MEDIUM\",\n  \"tags\": [\"vpn\", \"network\"],\n  \"create_ticket\": true,\n  \"ticket_created\": true\n}"
+				}
+			]
+		},
+		{
+			"name": "Chat — Missing Fields",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{}"
+				},
+				"url": {
+					"raw": "{{base_url}}/chat",
+					"host": ["{{base_url}}"],
+					"path": ["chat"]
+				},
+				"description": "Test validation — empty body should return 422."
+			},
+			"response": [
+				{
+					"name": "422 — Validation Error",
+					"status": "Unprocessable Entity",
+					"code": 422,
+					"header": [{"key": "Content-Type", "value": "application/json"}],
+					"body": "{\n  \"detail\": [\n    {\"loc\": [\"body\", \"message\"], \"msg\": \"Field required\", \"type\": \"missing\"},\n    {\"loc\": [\"body\", \"email\"], \"msg\": \"Field required\", \"type\": \"missing\"}\n  ]\n}"
+				}
+			]
+		}
+	]
+}
