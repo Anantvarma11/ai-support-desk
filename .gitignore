@@ -22,5 +22,9 @@ venv/
 *.swp
 *.swo
 
+# Node / Frontend
+node_modules/
+frontend/dist/
+
 # Docker overrides
 docker-compose.override.yml
