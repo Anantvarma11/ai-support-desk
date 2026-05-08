@@ -47,7 +47,7 @@ Built with **FastAPI**, **React**, **Google Gemini**, and **Zammad**.
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.10+ 
 - Node.js 18+
 - Docker & Docker Compose (for Zammad)
 - Google Gemini API key
